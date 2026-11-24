@@ -19,5 +19,9 @@ public:
 
 private:
     Ui::MainWindow *ui;
+
+    void InitMasterUI();
+
+    void InitSlaveUI();
 };
 #endif // MAINWINDOW_H
