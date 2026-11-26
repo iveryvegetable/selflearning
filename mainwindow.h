@@ -23,5 +23,10 @@ private:
     void InitMasterUI();
 
     void InitSlaveUI();
+
+private slots:
+    void on_mType_currentTextChanged(const QString &arg1);
+    void on_sType_currentTextChanged(const QString &arg1);
+
 };
 #endif // MAINWINDOW_H

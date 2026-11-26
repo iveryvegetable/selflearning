@@ -79,6 +79,38 @@ void MainWindow::InitSlaveUI()
     ui->sTable->addItem("保持寄存器", QModbusDataUnit::HoldingRegisters);
 }
 
+void MainWindow::on_mType_currentTextChanged(const QString &arg1)
+{
+    if(ui->mType->currentText() == "TCP")
+    {
+        ui->mIP_COM->setText("127.0.0.1");
+        ui->mPort->setText("4000");
+    }
+    else
+    {
+        ui->mIP_COM->setText("COM1");
+        ui->mPort->setText("");
+    }
+    Q_UNUSED(arg1);
+
+}
+
+void MainWindow::on_sType_currentTextChanged(const QString &arg1)
+{
+    if(ui->sType->currentText() == "TCP")
+    {
+        ui->sIP_COM->setText("127.0.0.1");
+        ui->sPort->setText("4000");
+    }
+    else
+    {
+        ui->sIP_COM->setText("COM2");
+        ui->sPort->setText("");
+    }
+    Q_UNUSED(arg1);
+}
+
+
 
 
 
