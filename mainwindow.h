@@ -2,6 +2,12 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QModbusClient>
+#include <QModbusTCPClient>
+#include <QModbusRtuSerialClient>
+#include <QModbusDataUnit>
+#include <QSerialPort>
+#include <QStatusBar>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -24,9 +30,14 @@ private:
 
     void InitSlaveUI();
 
+    QModbusClient *master = nullptr;
+    bool m_masterConnected = false;
+
 private slots:
     void on_mType_currentTextChanged(const QString &arg1);
     void on_sType_currentTextChanged(const QString &arg1);
+
+    void on_mConBtn_clicked();
 
 };
 #endif // MAINWINDOW_H

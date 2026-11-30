@@ -110,6 +110,70 @@ void MainWindow::on_sType_currentTextChanged(const QString &arg1)
     Q_UNUSED(arg1);
 }
 
+void MainWindow::on_mConBtn_clicked()
+{
+    if(!m_masterConnected)
+    {
+        if(ui->mType->currentText() == "SerialPort")
+        {
+            auto *client = new QModbusRtuSerialClient(this);
+
+            client->setConnectionParameter(QModbusDevice::SerialPortNameParameter, ui->mIP_COM->text());
+            client->setConnectionParameter(QModbusDevice::SerialParityParameter, QSerialPort::EvenParity);
+            client->setConnectionParameter(QModbusDevice::SerialBaudRateParameter, QSerialPort::Baud9600);
+            client->setConnectionParameter(QModbusDevice::SerialDataBitsParameter, QSerialPort::Data8);
+            client->setConnectionParameter(QModbusDevice::SerialStopBitsParameter, QSerialPort::OneStop);
+
+            master = client;
+        }
+        else
+        {
+            auto *client = new QModbusTcpClient(this);
+
+            client->setConnectionParameter(QModbusDevice::NetworkAddressParameter, ui->mIP_COM->text());
+            client->setConnectionParameter(QModbusDevice::NetworkPortParameter, ui->mPort->text().toUInt());
+
+            master = client;
+        }
+
+        master->setTimeout(1000);
+        master->setNumberOfRetries(3);
+
+        connect(master, &QModbusDevice::stateChanged, this, [this](QModbusDevice::State state) {
+            m_masterConnected = (state == QModbusDevice::ConnectedState);
+            ui->mConBtn->setText(m_masterConnected ? QStringLiteral("断开") : QStringLiteral("连接"));
+            if (m_masterConnected)
+                ui->statusbar->showMessage("Connect Success!", 3000);
+        });
+
+
+        connect(master, &QModbusClient::errorOccurred, this, [this](QModbusDevice::Error) {
+            statusBar()->showMessage(master ? master->errorString() : QString(), 3000);
+            ui->mConBtn->setText(QStringLiteral("连接"));
+            m_masterConnected = false;
+        });
+
+        master->connectDevice();
+    }
+    else
+    {
+        if (master)
+        {
+            m_masterConnected = false;
+            master->disconnect(this);    // 先切断回调
+            master->disconnectDevice();  // 断开设备
+            master->deleteLater();       // 延迟删除
+            master = nullptr;
+            ui->mConBtn->setText(QStringLiteral("连接"));
+        }
+    }
+}
+
+
+
+
+
+
 
 
 
