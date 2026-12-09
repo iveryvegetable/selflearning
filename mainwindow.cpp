@@ -169,7 +169,47 @@ void MainWindow::on_mConBtn_clicked()
     }
 }
 
+void MainWindow::on_m03Btn_clicked()
+{
+    if(master == nullptr)
+    return;
 
+    QModbusDataUnit mdu(QModbusDataUnit::HoldingRegisters, 0, 10);
+
+    QModbusReply *reply = master->sendReadRequest(mdu, ui->mAddr->text().toUInt());
+    if(!reply)
+    {
+        ui->statusbar->showMessage(master->errorString(), 5000);
+        return;
+    }
+
+    if(reply->isFinished())
+    {
+        reply->deleteLater();
+        return;
+    }
+
+    connect(reply, &QModbusReply::finished, this, [this, reply](){
+        if(reply->error() == QModbusDevice::NoError)
+            {
+            const QModbusDataUnit unit = reply->result();
+
+            for(int i = 0; i < int(unit.valueCount());++i)
+            {
+                const quint16 v =  unit.value(i);
+                if(QTableWidgetItem *cell = ui->tableMaster->item(unit.startAddress() + i, 1))
+                    cell->setText(QString::number(v));
+            }
+            ui->statusbar->showMessage("ReadHoldingRegisters Success!", 5000);
+        }
+        else
+        {
+            ui->statusbar->showMessage(reply->errorString(), 5000);
+        }
+
+        reply->deleteLater();
+    });
+}
 
 
 

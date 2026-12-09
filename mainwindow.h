@@ -8,6 +8,7 @@
 #include <QModbusDataUnit>
 #include <QSerialPort>
 #include <QStatusBar>
+#include <QModbusReply>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -38,6 +39,7 @@ private slots:
     void on_sType_currentTextChanged(const QString &arg1);
 
     void on_mConBtn_clicked();
+    void on_m03Btn_clicked();
 
 };
 #endif // MAINWINDOW_H
