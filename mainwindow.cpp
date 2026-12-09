@@ -50,6 +50,7 @@ void MainWindow::InitMasterUI()
 
 void MainWindow::InitSlaveUI()
 {
+    //初始化从站UI
     ui->tableSlave->setRowCount(10);
     ui->tableSlave->setColumnCount(2);
 
@@ -81,6 +82,7 @@ void MainWindow::InitSlaveUI()
 
 void MainWindow::on_mType_currentTextChanged(const QString &arg1)
 {
+    //主站连接方式初始值
     if(ui->mType->currentText() == "TCP")
     {
         ui->mIP_COM->setText("127.0.0.1");
@@ -97,6 +99,7 @@ void MainWindow::on_mType_currentTextChanged(const QString &arg1)
 
 void MainWindow::on_sType_currentTextChanged(const QString &arg1)
 {
+    //从站连接方式初始值
     if(ui->sType->currentText() == "TCP")
     {
         ui->sIP_COM->setText("127.0.0.1");
@@ -112,8 +115,10 @@ void MainWindow::on_sType_currentTextChanged(const QString &arg1)
 
 void MainWindow::on_mConBtn_clicked()
 {
+    //主站连接
     if(!m_masterConnected)
     {
+        //设置参数端口名、奇偶校验、波特率、数据位、停止位
         if(ui->mType->currentText() == "SerialPort")
         {
             auto *client = new QModbusRtuSerialClient(this);
@@ -169,14 +174,79 @@ void MainWindow::on_mConBtn_clicked()
     }
 }
 
+//设置03功能码 读
 void MainWindow::on_m03Btn_clicked()
 {
+    //安全检查，如果没创建主对象（没点连接），直接退出
     if(master == nullptr)
     return;
 
+    //读“保持寄存器”，起始地址 0，连续读 10 个
     QModbusDataUnit mdu(QModbusDataUnit::HoldingRegisters, 0, 10);
 
+    //发读请求（异步），并把从站地址转成无符号整型传进去
     QModbusReply *reply = master->sendReadRequest(mdu, ui->mAddr->text().toUInt());
+
+    //防御性编程 如果凭据为空 说明请求未成功发送 报错并返回
+    if(!reply)
+    {
+        ui->statusbar->showMessage(master->errorString(), 5000);
+        return;
+    }
+
+    //防范极端情况 如果请求过快，在绑定信号前完成，则销毁凭据并退出
+    if(reply->isFinished())
+    {
+        reply->deleteLater();
+        return;
+    }
+
+    //绑定信号 等请求完成时执行大括号内逻辑
+    connect(reply, &QModbusReply::finished, this, [this, reply](){
+        //如果通信没报错
+        if(reply->error() == QModbusDevice::NoError)
+            {
+            //从凭证中提取真正的数据对象
+            const QModbusDataUnit unit = reply->result();
+
+            for(int i = 0; i < int(unit.valueCount());++i)
+            {
+                const quint16 v =  unit.value(i);
+
+                //安全防护，先判断表格单元格是否存在，存在再写入文字
+                if(QTableWidgetItem *cell = ui->tableMaster->item(unit.startAddress() + i, 1))
+                    cell->setText(QString::number(v));
+            }
+            //成功提示
+            ui->statusbar->showMessage("ReadHoldingRegisters Success!", 5000);
+        }
+        else
+        {
+            //报错提示
+            ui->statusbar->showMessage(reply->errorString(), 5000);
+        }
+
+        //在回调函数里销毁凭据
+        reply->deleteLater();
+    });
+}
+
+void MainWindow::on_m06Btn_clicked()
+{
+    //06功能码 写单个
+    if(master == nullptr)
+        return;
+
+    //准备要写入的值，这里设为666
+    QVector<quint16> vec;
+    vec.push_back(666);
+
+
+    //保持寄存器，从地址 3 开始写，写入的内容是vec
+    QModbusDataUnit mdu(QModbusDataUnit::HoldingRegisters, 3, vec);
+
+    //发写请求
+    QModbusReply *reply = master->sendWriteRequest(mdu, ui->mAddr->text().toUInt());
     if(!reply)
     {
         ui->statusbar->showMessage(master->errorString(), 5000);
@@ -189,18 +259,20 @@ void MainWindow::on_m03Btn_clicked()
         return;
     }
 
+
+    //等待从站响应
     connect(reply, &QModbusReply::finished, this, [this, reply](){
         if(reply->error() == QModbusDevice::NoError)
             {
+            //06 的响应是回显，所以 unit.value(0) 就是666
             const QModbusDataUnit unit = reply->result();
+            const quint16 v = unit.value(0);
 
-            for(int i = 0; i < int(unit.valueCount());++i)
-            {
-                const quint16 v =  unit.value(i);
-                if(QTableWidgetItem *cell = ui->tableMaster->item(unit.startAddress() + i, 1))
-                    cell->setText(QString::number(v));
-            }
-            ui->statusbar->showMessage("ReadHoldingRegisters Success!", 5000);
+            //把值更新到表格对应行
+            if(QTableWidgetItem *cell = ui->tableMaster->item(unit.startAddress(), 1))
+                cell->setText(QString::number(v));
+
+            ui->statusbar->showMessage("WriteSingleRegister Success", 5000);
         }
         else
         {
