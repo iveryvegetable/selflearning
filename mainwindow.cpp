@@ -283,6 +283,82 @@ void MainWindow::on_m06Btn_clicked()
     });
 }
 
+void MainWindow::on_m16Btn_clicked()
+{
+    //安全检查
+    if(master == nullptr)
+        return;
+
+    //vector装数据
+    QVector<quint16> vec;
+
+    for(int i = 0; i < 10; ++i)
+    {
+        QTableWidgetItem *cell = ui->tableMaster->item(i, 1);
+        QString text = cell ? cell->text() : QString();
+
+        if(text.isEmpty())
+            text = "0";
+
+
+        //把字符串转成数字
+        bool ok = false;
+        const quint16 v = text.toUShort(&ok);
+        //合法检测
+        if(!ok)
+        {
+            ui->statusbar->showMessage(QStringLiteral("第 %1 行的值不合法（需要0~65535）").arg(i),5000);
+            return;
+        }
+        vec.push_back(v);
+    }
+
+    QModbusDataUnit mdu(QModbusDataUnit::HoldingRegisters, 0, vec);
+
+    //发送写请求
+    QModbusReply *reply = master->sendWriteRequest(mdu, ui->mAddr->text().toUInt());
+    if(!reply)
+    {
+        ui->statusbar->showMessage(master->errorString(), 5000);
+        return;
+    }
+
+    if(reply->isFinished())
+    {
+        reply->deleteLater();
+        return;
+    }
+
+    connect(reply, &QModbusReply::finished, this, [this, reply](){
+        if (reply->error() == QModbusDevice::NoError)
+        {
+            const QModbusDataUnit unit = reply->result();
+
+            // 16 功能码的响应没有回显数据，只告诉你写成功了
+            // 这里用 QString::arg() 把地址和数量填进提示字符串里
+            ui->statusbar->showMessage(
+                QString("WriteMultipleRegisters  %1 , %2  Success!")
+                    .arg(unit.startAddress())     // 起始地址 0
+                    .arg(unit.valueCount()),      // 数量 10
+                5000);
+        }
+        else
+        {
+            ui->statusbar->showMessage(reply->errorString(), 5000);
+        }
+
+        reply->deleteLater();
+    });
+}
+
+
+
+
+
+
+
+
+
 
 
 

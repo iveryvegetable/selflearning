@@ -41,6 +41,6 @@ private slots:
     void on_mConBtn_clicked();
     void on_m03Btn_clicked();
     void on_m06Btn_clicked();
-
+    void on_m16Btn_clicked();
 };
 #endif // MAINWINDOW_H
