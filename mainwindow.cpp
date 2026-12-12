@@ -448,6 +448,80 @@ void MainWindow::on_sConBtn_clicked()
 }
 
 
+void MainWindow::on_tableSlave_cellChanged(int row, int column)
+{
+    //安全检查：从站没启动时（比如刚开机UI正在初始化），直接忽略
+    if (slave == nullptr)
+        return;
+
+    //只处理第 1 列（数值列）。第 0 列是别名，用户填中文不能当数据发
+    if (column != 1)
+        return;
+
+    //判空防御：极端情况下单元格可能不存在
+    QTableWidgetItem *cell = ui->tableSlave->item(row, column);
+    if (!cell)
+        return;
+
+    QString text = cell->text();
+    if (text.isEmpty())
+        text = "0";
+
+    //严格校验：把字符串转成 16 位无符号整数，并检查是否合法（0~65535）
+    bool ok = false;
+    const quint16 value = text.toUShort(&ok);
+    if (!ok)
+    {
+        ui->statusbar->showMessage(QStringLiteral("地址 %1 的值不合法（需要 0~65535）").arg(row), 5000);
+        return;
+    }
+
+    //获取当前下拉框选中的表类型（HoldingRegisters、Coils 等）
+    const QModbusDataUnit::RegisterType registerType =
+        QModbusDataUnit::RegisterType(ui->sTable->currentData().toUInt());
+
+    //把值写进从站底层，并检查返回值（防 Bug 3：如果往线圈里写 666 会失败）
+    if (!slave->setData(registerType, row, value))
+    {
+        ui->statusbar->showMessage(
+            QStringLiteral("%1 的地址 %2 写入失败（值非法或超出范围）")
+                .arg(ui->sTable->currentText())
+                .arg(row),
+            5000);
+    }
+}
+
+
+void MainWindow::on_sTable_currentIndexChanged(int index)
+{
+    Q_UNUSED(index); // 这个参数没用到，显式忽略警告
+
+    //安全检查：从站没启动，切下拉框没有意义
+    if (slave == nullptr)
+        return;
+
+    //获取新选中的表类型
+    const QModbusDataUnit::RegisterType registerType =
+        QModbusDataUnit::RegisterType(ui->sTable->currentData().toUInt());
+
+    //循环遍历表格前 10 行，把值塞给从站的新表
+    for (int i = 0; i < 10; ++i)
+    {
+        QTableWidgetItem *cell = ui->tableSlave->item(i, 1);
+        QString text = cell ? cell->text() : QString();
+        if (text.isEmpty())
+            text = "0";
+
+        bool ok = false;
+        const quint16 value = text.toUShort(&ok);
+
+        //如果当前格子里的数据不合法（比如混进了字母），直接跳过这行，别发出去
+        if (!ok)
+            continue;
+
+        slave->setData(registerType, i, value);
+    }
+}
 
 
 

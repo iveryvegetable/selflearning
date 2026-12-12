@@ -51,5 +51,7 @@ private slots:
     void on_m16Btn_clicked();
 
     void on_sConBtn_clicked();
+    void on_tableSlave_cellChanged(int row, int column);
+    void on_sTable_currentIndexChanged(int index);
 };
 #endif // MAINWINDOW_H
