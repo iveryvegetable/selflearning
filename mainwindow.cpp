@@ -351,7 +351,101 @@ void MainWindow::on_m16Btn_clicked()
     });
 }
 
+void MainWindow::on_sConBtn_clicked()
+{
+    //如果从站没启动，就走“启动”逻辑
+    if (!m_slaveRunning)
+    {
+        //判断是串口还是 TCP
+        if (ui->sType->currentText() == "SerialPort")
+        {
+            //创建 RTU 服务端（Qt6 新类名 Server，传 this 防泄漏）
+            auto *server = new QModbusRtuSerialServer(this);
 
+            server->setConnectionParameter(QModbusDevice::SerialPortNameParameter, ui->sIP_COM->text());
+            server->setConnectionParameter(QModbusDevice::SerialParityParameter, QSerialPort::EvenParity);
+            server->setConnectionParameter(QModbusDevice::SerialBaudRateParameter, QSerialPort::Baud9600);
+            server->setConnectionParameter(QModbusDevice::SerialDataBitsParameter, QSerialPort::Data8);
+            server->setConnectionParameter(QModbusDevice::SerialStopBitsParameter, QSerialPort::OneStop);
+
+            slave = server; // 存入基类指针
+        }
+        else //TCP 模式
+        {
+            auto *server = new QModbusTcpServer(this);
+
+            //注意：从站的 IP 填的是“我在哪个地址监听”，比如 127.0.0.1 或 0.0.0.0
+            server->setConnectionParameter(QModbusDevice::NetworkAddressParameter, ui->sIP_COM->text());
+            server->setConnectionParameter(QModbusDevice::NetworkPortParameter, ui->sPort->text().toUInt());
+
+            slave = server;
+        }
+
+        //设置从站地址（门牌号），必须和主站发请求时的地址一致
+        slave->setServerAddress(ui->sAddr->text().toUInt());
+
+        //监听状态变化
+        connect(slave, &QModbusDevice::stateChanged, this, [this](QModbusDevice::State state) {
+            m_slaveRunning = (state == QModbusDevice::ConnectedState);
+            ui->sConBtn->setText(m_slaveRunning ? QStringLiteral("断开") : QStringLiteral("连接"));
+
+            if (!m_slaveRunning)
+                return;
+
+            ui->statusbar->showMessage("Connect Success!", 3000);
+
+            //连上之后，必须建四张表（否则主站读不到）
+            QModbusDataUnitMap map;
+            map.insert(QModbusDataUnit::Coils, QModbusDataUnit(QModbusDataUnit::Coils, 0, 10));
+            map.insert(QModbusDataUnit::DiscreteInputs, QModbusDataUnit(QModbusDataUnit::DiscreteInputs, 0, 10));
+            map.insert(QModbusDataUnit::InputRegisters, QModbusDataUnit(QModbusDataUnit::InputRegisters, 0, 10));
+            map.insert(QModbusDataUnit::HoldingRegisters, QModbusDataUnit(QModbusDataUnit::HoldingRegisters, 0, 10));
+            slave->setMap(map);
+
+            //给保持寄存器预置几个测试值，方便主站读 03 时验证
+            slave->setData(QModbusDataUnit::HoldingRegisters, 0, 101);
+            slave->setData(QModbusDataUnit::HoldingRegisters, 1, 102);
+            slave->setData(QModbusDataUnit::HoldingRegisters, 2, 103);
+        });
+
+        //从站报错处理
+        connect(slave, &QModbusServer::errorOccurred, this, [this](QModbusDevice::Error) {
+            statusBar()->showMessage(slave ? slave->errorString() : QString(), 3000);
+            ui->sConBtn->setText(QStringLiteral("连接"));
+            m_slaveRunning = false;
+        });
+
+        // 当主站往从站写数据时，自动更新到界面表格
+        connect(slave, &QModbusServer::dataWritten, this,
+                [this](QModbusDataUnit::RegisterType table, int address, int size) {
+                    for (int i = 0; i < size; ++i)
+                    {
+                        quint16 v = 0;
+                        // 从内部寄存器取值，如果取到了就更新界面
+                        if (!slave->data(table, address + i, &v))
+                            continue;
+
+                        if (QTableWidgetItem *cell = ui->tableSlave->item(address + i, 1))
+                            cell->setText(QString::number(v));
+                    }
+                });
+
+        // 真正启动监听
+        slave->connectDevice();
+    }
+    else // 如果已运行，走“断开”逻辑
+    {
+        if (slave)
+        {
+            m_slaveRunning = false;
+            slave->disconnect(this);    // 先切断信号
+            slave->disconnectDevice();  // 断开网络
+            slave->deleteLater();       // 延迟删除
+            slave = nullptr;
+            ui->sConBtn->setText(QStringLiteral("连接"));
+        }
+    }
+}
 
 
 

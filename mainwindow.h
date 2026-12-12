@@ -3,9 +3,13 @@
 
 #include <QMainWindow>
 #include <QModbusClient>
+#include <QModbusServer>
 #include <QModbusTCPClient>
+#include <QModbusTcpServer>
 #include <QModbusRtuSerialClient>
+#include <QModbusRtuSerialServer>
 #include <QModbusDataUnit>
+#include <QModbusDataUnitMap>
 #include <QSerialPort>
 #include <QStatusBar>
 #include <QModbusReply>
@@ -31,8 +35,11 @@ private:
 
     void InitSlaveUI();
 
-    QModbusClient *master = nullptr;
+    QModbusClient *master = nullptr;//主站基类指针
     bool m_masterConnected = false;
+
+    QModbusServer *slave = nullptr;//从站基类指针
+    bool m_slaveRunning = false;//从站运行状态标志
 
 private slots:
     void on_mType_currentTextChanged(const QString &arg1);
@@ -42,5 +49,7 @@ private slots:
     void on_m03Btn_clicked();
     void on_m06Btn_clicked();
     void on_m16Btn_clicked();
+
+    void on_sConBtn_clicked();
 };
 #endif // MAINWINDOW_H
